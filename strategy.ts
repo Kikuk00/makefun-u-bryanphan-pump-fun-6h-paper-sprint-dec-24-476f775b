@@ -15,7 +15,10 @@
 //      committed (the adds, not the first ticket, made the money on dev; 8.5 SOL
 //      committed was too concentrated: two of four 6h folds lost >1 SOL. Capping
 //      at 5, taking profit at +25% and trailing armed at +10% with an 8% drop made
-//      all four folds positive: +0.877/+0.926/+0.128/+0.384 SOL).
+//      all four folds positive (net SOL per 6h fold, coins created in that fold:
+//      +0.877 full dev window / +0.891 / +0.128 / +0.240; 26-31 coins per fold,
+//      drawdown 3.8-12.7%, still +0.656 SOL at 2x fees). The weakest fold is the
+//      binding constraint, so params below favour fold robustness over peak dev net.
 //   2. Old-coin renewal: age > 45 min, real >= 4 SOL, net flow over 5 min positive
 //      with several buyers. Small size; these move slower, latency hurts less.
 // Exits: take-profit / trailing stop / hard stop / time exit, per sleeve. Fees are
@@ -321,8 +324,8 @@ export function createStrategy(P: Params): Bot {
       }
 
       // ---- probes: guardrail top-up (also late, if earlier probes failed to fill) ----
-      const covered = new Set([...roundTripMints, ...boughtMints.keys()]).size;
-      if (covered < P.probeTargetMints && probeOpen < P.maxProbeOpen && elapsedSec < 5.85 * 3600) {
+      const coveredMintCount = new Set([...roundTripMints, ...boughtMints.keys()]).size;
+      if (coveredMintCount < P.probeTargetMints && probeOpen < P.maxProbeOpen && elapsedSec < 5.85 * 3600) {
         for (const mint of traded) {
           if (probeOpen >= P.maxProbeOpen || !room() || !positionRoom()) break;
           if (held.has(mint) || pendingMints.has(mint) || state.positions.has(mint)) continue;
@@ -351,7 +354,7 @@ export function createStrategy(P: Params): Bot {
           t.probed = true;
           const price = priceOf(curve.virtual_quote_reserves, curve.virtual_token_reserves);
           held.set(mint, { kind: 'probe', entrySlot: slot, peakPrice: price, lastBuySlot: slot, committedSol: P.probeSol, exiting: false });
-          if (covered + probeOpen >= P.probeTargetMints) break;
+          if (coveredMintCount + probeOpen >= P.probeTargetMints) break;
         }
       }
       return orders;
